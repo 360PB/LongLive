@@ -25,6 +25,20 @@ pip install pycuda
 
 Download the Wan2.2-TI2V-5B components and replace the `/path/to/longlive2.0/...` placeholders in the config files before running training or inference.
 
+The quickest way to fetch the required weights is to run the provided download script:
+
+```bash
+bash download_models_run.sh
+```
+
+This will download both `Wan-AI/Wan2.2-TI2V-5B` and `Efficient-Large-Model/LongLive-2.0-5B`.
+- On AutoDL and similar platforms, weights are placed under `/root/autodl-tmp/models/` if a data disk exists; otherwise they go to `./models/`. This keeps the ~41 GB of model weights on the data disk rather than the smaller system disk.
+- The script uses the Hugging Face mirror `hf-mirror.com` by default for faster access from mainland China / academic networks. To switch endpoints, set `HF_ENDPOINT` before running the script, e.g. `export HF_ENDPOINT=https://huggingface.co`.
+- Files larger than 10 MB are fetched with `aria2` multi-threading when available, with automatic fallback to a single-threaded resume-capable downloader.
+- The total download size is approximately **41 GB** (Wan2.2-TI2V-5B ~32 GB, LongLive-2.0-5B ~9 GB). AutoDL's default 50 GB data disk is sufficient as long as no other large files are stored there; the script warns if free space drops below 45 GB.
+
+You can also download the checkpoints manually from Hugging Face and place them under `wan_models/Wan2.2-TI2V-5B/` and `longlive_weights/LongLive-2.0-5B/`.
+
 If you set `inference.vae_type` to `mg_lightvae` or `mg_lightvae_v2`, download
 the corresponding VAE checkpoints from the Hugging Face repository
 `Skywork/Matrix-Game-3.0` and place them under `wan_models/Matrix-Game-3.0/`:
