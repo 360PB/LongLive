@@ -26,25 +26,20 @@
 python -m venv venv
 ```
 
-### 步骤 B：安装必需依赖
-激活新创建的 `venv` 环境，并使用国内清华源高速安装依赖（含 `torchvision` 及 `diffusers` 等推理包）：
-```bash
-.\venv\Scripts\python.exe -m pip install -r LongLive/requirements.txt torchvision -i https://pypi.tuna.tsinghua.edu.cn/simple
-```
-
-### （AutoDL 可选）启用内置学术加速
+### 步骤 B：启用 AutoDL 内置学术加速（推荐）
 > **声明**：限于学术用途访问 GitHub 和 HuggingFace 网络速度慢的问题，AutoDL 提供以下加速代理以方便用户学术使用，不承诺稳定性保证。如遭遇恶意攻击等情况，将随时停止该加速服务。
+
+在 AutoDL 云端部署时，**建议默认启用**内置学术加速，以加速后续从 GitHub 克隆仓库、安装 GitHub 依赖以及下载 HuggingFace 模型：
+
+```bash
+source /etc/network_turbo
+```
 
 可加速访问的学术资源地址：
 - `github.com`
 - `githubusercontent.com`
 - `githubassets.com`
 - `huggingface.co`
-
-**终端中使用：**
-```bash
-source /etc/network_turbo
-```
 
 **Jupyter Notebook 中使用：**
 ```python
@@ -62,20 +57,26 @@ for line in output.splitlines():
         os.environ[var] = value
 ```
 
-**取消学术加速**（不再使用时建议关闭，避免对正常网络造成影响）：
+**取消学术加速**（完成 GitHub / HuggingFace 相关操作后建议关闭，避免对 pip 清华源等其他网络造成一定影响）：
 ```bash
 unset http_proxy && unset https_proxy
 ```
 
-启用后，再进行步骤 C 的仓库克隆和步骤 D 的模型下载，可获得更快的下载速度。
-
-### 步骤 C：克隆官方仓库
-将 NVlabs 官方代码库拉取到名为 `LongLive` 的子目录下。如果本地 GitHub 访问缓慢，请添加 OpenSSL 后端和本地代理配置以提速：
+### 步骤 C：安装必需依赖
+启用学术加速后，激活 `venv` 环境并安装依赖。若 `requirements.txt` 中包含需从 GitHub 拉取的依赖，加速可显著提升安装速度：
 ```bash
-git -c http.sslBackend=openssl -c http.proxy=http://127.0.0.1:7890 -c https.proxy=http://127.0.0.1:7890 clone https://github.com/NVlabs/LongLive.git
+source /etc/network_turbo   # 如尚未启用
+.\venv\Scripts\python.exe -m pip install -r LongLive/requirements.txt torchvision -i https://pypi.tuna.tsinghua.edu.cn/simple
+```
+> 依赖安装完成后，如不再需要访问 GitHub/HuggingFace，可执行 `unset http_proxy && unset https_proxy` 关闭学术加速。
+
+### 步骤 D：克隆官方仓库
+保持学术加速开启（`source /etc/network_turbo`），将 NVlabs 官方代码库拉取到名为 `LongLive` 的子目录下：
+```bash
+git clone --single-branch --branch main --depth 1 https://github.com/NVlabs/LongLive.git
 ```
 
-### 步骤 D：一键获取模型权重
+### 步骤 E：一键获取模型权重
 
 #### Windows
 双击运行根目录下的 **[download_models_run.bat](file:///d:/LongLive%202.0%20skill/download_models_run.bat)** 脚本。它将调用多线程断点续传下载器，通过 HuggingFace 镜像源拉取所需的全部模型与权重文件至 `LongLive/models` 目录。
@@ -86,14 +87,14 @@ git -c http.sslBackend=openssl -c http.proxy=http://127.0.0.1:7890 -c https.prox
 bash download_models_run.sh
 ```
 - **AutoDL 适配**：脚本会自动检测 `/root/autodl-tmp` 数据盘，优先将模型下载到 `/root/autodl-tmp/models/`，避免占用默认 30 GB 的系统盘。
-- **学术加速（镜像源）**：脚本默认使用 HuggingFace 国内镜像 `https://hf-mirror.com` 下载，适合 AutoDL / 校园网 / 国内环境加速访问。如需切换源，可在执行前设置环境变量：
+- **学术加速（镜像源）**：脚本默认使用 HuggingFace 国内镜像 `https://hf-mirror.com` 下载，适合 AutoDL / 校园网 / 国内环境加速访问。如 `hf-mirror.com` 速度仍不理想，可配合 `source /etc/network_turbo` 启用 AutoDL 学术加速后再运行下载脚本。如需切换源，可在执行前设置环境变量：
   ```bash
   export HF_ENDPOINT=https://huggingface.co   # 官方源（需稳定访问）
   # 或
   export HF_ENDPOINT=https://hf-mirror.com    # 国内镜像（默认）
   bash download_models_run.sh
   ```
-- **AutoDL 自带学术加速**：AutoDL 实例通常已启用学术资源网络加速。下载脚本不强制设置代理，会自动读取系统环境中的 `HTTP_PROXY` / `HTTPS_PROXY`。若在 AutoDL 控制台开启了代理/加速，无需额外配置；如未开启或速度仍慢，可优先使用上述 `hf-mirror.com` 镜像。
+- **AutoDL 自带学术加速**：下载脚本不强制设置代理，会自动读取系统环境中的 `HTTP_PROXY` / `HTTPS_PROXY`。若已执行 `source /etc/network_turbo`，无需额外配置。
 - **空间要求**：AutoDL 默认数据盘为 **50 GB**，两个模型实际总大小约 **41 GB**。下载前脚本会检查剩余空间，若低于 45 GB 会给出警告。建议数据盘不要预先存放其他大文件，并预留少量余量给推理生成的视频缓存。
 - 大文件（≥10 MB）会自动使用 `aria2` 多线程加速；未安装 `aria2` 时回退到单线程下载。
 - 支持断点续传，失败后可重复运行继续下载。
