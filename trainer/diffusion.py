@@ -369,7 +369,8 @@ class Trainer:
             print(f"[uniform_prompt] single_video_only enabled: each sample uses one video only")
         # SP ranks in the same SP group need the same batch because they shard
         # the sequence dimension. Use dp_rank for data parallel sampling.
-        random_seed = int(time.time()) % (2**31) * dist.get_rank()
+        rank = dist.get_rank() if dist.is_initialized() else 0
+        random_seed = (int(time.time()) % (2**31)) + rank
         if self.sequence_parallel_size > 1:
             dp_rank = global_rank // self.sequence_parallel_size
             sampler = torch.utils.data.distributed.DistributedSampler(

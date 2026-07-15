@@ -15,7 +15,6 @@ wandb
 omegaconf
 einops
 av==13.1.0
-opencv-python
 git+https://github.com/openai/CLIP.git
 open_clip_torch
 starlette
@@ -38,5 +37,14 @@ onnxscript
 onnxconverter_common
 flask
 flask-socketio
+# PyTorch ecosystem versions paired with the documented PyTorch 2.8.0+cu128 environment.
+# Install via the official PyTorch index, e.g.:
+#   pip install torch==2.8.0 torchvision==0.27.0 --index-url https://download.pytorch.org/whl/cu128
+torch==2.8.0
+torchvision==0.27.0
 torchao==0.13.0  # paired with the documented PyTorch 2.8.0 environment
 peft
+# Optional: TransformerEngine backend for NVFP4 runtime quantization.
+# Requires the matching CUDA/PyTorch wheel, e.g.:
+#   pip install transformer-engine[pytorch]>=1.14
+# transformer-engine[pytorch]>=1.14

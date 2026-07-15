@@ -32,10 +32,16 @@ from utils.nvfp4_checkpoint import (
 
 
 def _torch_load(path: str):
+    """Load a PyTorch checkpoint, preferring ``weights_only=True`` for safety."""
     try:
-        return torch.load(path, map_location="cpu", weights_only=False)
+        return torch.load(path, map_location="cpu", weights_only=True)
     except TypeError:
+        # Very old PyTorch versions do not support weights_only.
         return torch.load(path, map_location="cpu")
+    except Exception:
+        # Older checkpoints may need the legacy unpickler; fall back once with a warning.
+        print(f"[warn] weights_only load failed for {path}; falling back to weights_only=False")
+        return torch.load(path, map_location="cpu", weights_only=False)
 
 
 def load_generator_checkpoint(generator, checkpoint_path: str, *, use_ema: bool = False, strict: bool | None = None):

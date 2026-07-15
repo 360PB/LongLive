@@ -143,7 +143,7 @@ class DMD(SelfForcingModel):
             p_real = (estimated_clean_image_or_video - pred_real_image)
 
             B, F, C, H, W = p_real.shape
-            if dist.get_rank() == 0:
+            if dist.is_initialized() and dist.get_rank() == 0:
                 print(f"p_real: {p_real.shape}")
             if (
                 self.independent_first_frame

@@ -345,18 +345,18 @@ class SelfForcingTrainingPipeline:
             if name in prev["max_attention_sizes"]:
                 try:
                     module.max_attention_size = prev["max_attention_sizes"][name]
-                except Exception:
-                    pass
+                except (AttributeError, RuntimeError) as e:
+                    print(f"[warn] failed to restore max_attention_size for {name}: {e}")
             if name in prev["sink_sizes"]:
                 try:
                     module.sink_size = prev["sink_sizes"][name]
-                except Exception:
-                    pass
+                except (AttributeError, RuntimeError) as e:
+                    print(f"[warn] failed to restore sink_size for {name}: {e}")
             if name in prev["global_sink_sizes"]:
                 try:
                     module.global_sink_size = prev["global_sink_sizes"][name]
-                except Exception:
-                    pass
+                except (AttributeError, RuntimeError) as e:
+                    print(f"[warn] failed to restore global_sink_size for {name}: {e}")
 
     @staticmethod
     def _is_scene_cut_from_mask(scene_cut_mask, block_index: int) -> bool:
@@ -374,21 +374,21 @@ class SelfForcingTrainingPipeline:
         model = self.generator.model
         if hasattr(model, "sink_size"):
             model.sink_size = sink_size_value
-        for _name, module in model.named_modules():
+        for name, module in model.named_modules():
             if hasattr(module, "sink_size"):
                 try:
                     module.sink_size = sink_size_value
-                except Exception:
-                    pass
+                except (AttributeError, RuntimeError) as e:
+                    print(f"[warn] failed to set sink_size on {name}: {e}")
 
     def _set_all_modules_global_sink_size(self, value: int):
         """Override global_sink_size on all submodules; create the attribute if missing."""
         setattr(self.generator.model, "global_sink_size", value)
-        for _, module in self.generator.model.named_modules():
+        for name, module in self.generator.model.named_modules():
             try:
                 setattr(module, "global_sink_size", value)
-            except Exception:
-                pass
+            except (AttributeError, RuntimeError) as e:
+                print(f"[warn] failed to set global_sink_size on {name}: {e}")
 
     def _pin_current_chunk(self, kv_cache, current_num_frames):
         """Mark the current chunk's buffer position as pinned for multi-shot sink.
@@ -761,8 +761,8 @@ class SelfForcingTrainingPipeline:
         if hasattr(self.generator.model, "max_attention_size"):
             try:
                 _ = getattr(self.generator.model, "max_attention_size")
-            except Exception:
-                pass
+            except AttributeError as e:
+                print(f"[warn] failed to get max_attention_size on root model: {e}")
             setattr(self.generator.model, "max_attention_size", target_size)
 
         # Child modules
@@ -770,5 +770,5 @@ class SelfForcingTrainingPipeline:
             if hasattr(module, "max_attention_size"):
                 try:
                     setattr(module, "max_attention_size", target_size)
-                except Exception:
-                    pass
+                except (AttributeError, RuntimeError) as e:
+                    print(f"[warn] failed to set max_attention_size on {name}: {e}")

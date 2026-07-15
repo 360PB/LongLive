@@ -90,7 +90,7 @@ bash download_models_run.sh
 ```
 
 - Weights are downloaded from `Wan-AI/Wan2.2-TI2V-5B` and `Efficient-Large-Model/LongLive-2.0-5B` via the Hugging Face mirror `hf-mirror.com` by default.
-- On AutoDL, models are placed under `/root/autodl-tmp/models/` when the data disk exists; otherwise they go to `./models/`. This keeps the ~41 GB weights on the 50 GB data disk instead of the smaller system disk.
+- On AutoDL, models are placed under `/root/autodl-tmp/` when the data disk exists; otherwise they go to `./models/`. This keeps the ~41 GB weights on the 50 GB data disk instead of the smaller system disk.
 - Large files use `aria2` multi-threading when available, with automatic fallback to a single-threaded resume-capable downloader.
 - Total download size is approximately **41 GB** (Wan2.2-TI2V-5B ~32 GB, LongLive-2.0-5B ~9 GB). AutoDL's default 50 GB data disk is sufficient as long as it is not already occupied by other large files; the script warns if free space drops below 45 GB.
 

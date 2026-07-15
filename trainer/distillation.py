@@ -515,7 +515,7 @@ class Trainer:
             collate_fn = multi_video_collate_fn
             if dist.get_rank() == 0 and single_video_only:
                 print(f"[uniform_prompt] single_video_only enabled: each sample uses one video only")
-        random_seed = int(time.time()) % (2**31) * dist.get_rank()
+        random_seed = (int(time.time()) % (2**31)) + dist.get_rank()
         sampler = torch.utils.data.distributed.DistributedSampler(
             dataset, shuffle=True, drop_last=True, seed=random_seed)
         dataloader = torch.utils.data.DataLoader(

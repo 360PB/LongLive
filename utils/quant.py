@@ -279,8 +279,8 @@ class TransformerEngineLinear(nn.Module):
         try:
             destination.copy_(source)
             return
-        except Exception:
-            pass
+        except RuntimeError as e:
+            print(f"[quant][warn] direct tensor copy failed: {e}; fallback to dtype conversion")
 
         destination.copy_(source.to(dtype=destination.dtype))
 

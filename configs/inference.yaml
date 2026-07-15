@@ -30,7 +30,7 @@ inference:
   streaming_vae: false
   async_vae: false
   vae_type: wan # wan, mg_lightvae, mg_lightvae_v2
-  vae_device: "cuda:2"
+  vae_device: "cuda:0"  # only used when streaming_vae is true; change if you have multiple GPUs
 
 checkpoints:
   generator_ckpt: /path/to/longlive2/generator_checkpoint.pt

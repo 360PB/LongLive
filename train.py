@@ -34,13 +34,14 @@ def main():
     config.auto_resume = not args.no_auto_resume  # Default to True unless --no-auto-resume is specified
     config.generate_before_train = args.generate_before_train
 
-    if config.trainer == "score_distillation":
-        trainer = ScoreDistillationTrainer(config)
-    elif config.trainer == "diffusion":
-        trainer = DiffusionTrainer(config)
-    trainer.train()
-
-    wandb.finish()
+    try:
+        if config.trainer == "score_distillation":
+            trainer = ScoreDistillationTrainer(config)
+        elif config.trainer == "diffusion":
+            trainer = DiffusionTrainer(config)
+        trainer.train()
+    finally:
+        wandb.finish()
 
 
 if __name__ == "__main__":

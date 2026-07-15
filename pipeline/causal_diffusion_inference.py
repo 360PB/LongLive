@@ -353,18 +353,18 @@ class CausalDiffusionInferencePipeline(torch.nn.Module):
                 if name in prev_max_attention_sizes:
                     try:
                         module.max_attention_size = prev_max_attention_sizes[name]
-                    except Exception:
-                        pass
+                    except (AttributeError, RuntimeError) as e:
+                        print(f"[warn] failed to restore max_attention_size for {name}: {e}")
                 if name in prev_sink_sizes:
                     try:
                         module.sink_size = prev_sink_sizes[name]
-                    except Exception:
-                        pass
+                    except (AttributeError, RuntimeError) as e:
+                        print(f"[warn] failed to restore sink_size for {name}: {e}")
                 if name in prev_global_sink_sizes:
                     try:
                         module.global_sink_size = prev_global_sink_sizes[name]
-                    except Exception:
-                        pass
+                    except (AttributeError, RuntimeError) as e:
+                        print(f"[warn] failed to restore global_sink_size for {name}: {e}")
 
     def _inference_inner(
         self, noise, batch_size, num_frames, num_channels, height, width,
@@ -933,7 +933,8 @@ class CausalDiffusionInferencePipeline(torch.nn.Module):
         if hasattr(self.generator.model, "max_attention_size"):
             try:
                 prev = getattr(self.generator.model, "max_attention_size")
-            except Exception:
+            except AttributeError as e:
+                print(f"[warn] failed to get max_attention_size on root model: {e}")
                 prev = None
             setattr(self.generator.model, "max_attention_size", target_size)
             updated_modules.append("<root_model>")
@@ -943,13 +944,14 @@ class CausalDiffusionInferencePipeline(torch.nn.Module):
             if hasattr(module, "max_attention_size"):
                 try:
                     prev = getattr(module, "max_attention_size")
-                except Exception:
+                except AttributeError as e:
+                    print(f"[warn] failed to get max_attention_size on {name}: {e}")
                     prev = None
                 try:
                     setattr(module, "max_attention_size", target_size)
                     updated_modules.append(name if name else module.__class__.__name__)
-                except Exception:
-                    pass
+                except (AttributeError, RuntimeError) as e:
+                    print(f"[warn] failed to set max_attention_size on {name}: {e}")
 
     def _set_all_modules_sink_size(self, sink_size_value: int):
         """
@@ -962,17 +964,17 @@ class CausalDiffusionInferencePipeline(torch.nn.Module):
             if hasattr(module, "sink_size"):
                 try:
                     setattr(module, "sink_size", sink_size_value)
-                except Exception:
-                    pass
+                except (AttributeError, RuntimeError) as e:
+                    print(f"[warn] failed to set sink_size on {name}: {e}")
 
     def _set_all_modules_global_sink_size(self, value: int):
         """Override global_sink_size on all submodules; create the attribute if missing."""
         setattr(self.generator.model, "global_sink_size", value)
-        for _, module in self.generator.model.named_modules():
+        for name, module in self.generator.model.named_modules():
             try:
                 setattr(module, "global_sink_size", value)
-            except Exception:
-                pass
+            except (AttributeError, RuntimeError) as e:
+                print(f"[warn] failed to set global_sink_size on {name}: {e}")
 
     def _is_shot_boundary(self, raw_prompts, chunk_index):
         """Return True when *chunk_index* starts a new shot (prompt-based detection).
@@ -1014,8 +1016,8 @@ class CausalDiffusionInferencePipeline(torch.nn.Module):
         dst_slice = slice(dst_start, dst_start + copy_len)
 
         for block_cache in kv_cache:
-            block_cache["k"][:, dst_slice] = block_cache["k"][:, src_slice].clone()
-            block_cache["v"][:, dst_slice] = block_cache["v"][:, src_slice].clone()
+            block_cache["k"][:, dst_slice] = block_cache["k"][:, src_slice]
+            block_cache["v"][:, dst_slice] = block_cache["v"][:, src_slice]
 
     def _pin_current_chunk(self, kv_cache, current_num_frames):
         """Mark the current chunk's buffer position as pinned for multi-shot sink.

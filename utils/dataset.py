@@ -208,7 +208,8 @@ class MultiTextConcatDataset(Dataset):
                 with open(jf, "r", encoding="utf-8") as f:
                     data = json.load(f)
                     captions.append(data.get(self.caption_field, ""))
-            except Exception:
+            except Exception as e:
+                print(f"[warn] failed to load caption {jf}: {e}")
                 captions.append("")
         return captions
 
@@ -227,7 +228,8 @@ class MultiTextConcatDataset(Dataset):
             parts = content.replace(",", " ").split()
             durations = [int(x) for x in parts if x.strip()]
             return durations if durations else None
-        except Exception:
+        except Exception as e:
+            print(f"[warn] failed to parse shot_durations.txt in {folder}: {e}")
             return None
 
     def _resolve_shot_durations(self, folder: Path, num_captions: int):
@@ -466,8 +468,9 @@ class MultiVideoConcatDataset(Dataset):
                 # Convert to target_fps timebase
                 available_in_target_fps = total_frames * self.target_fps / original_fps
                 total_available_frames += available_in_target_fps
-            except Exception:
+            except Exception as e:
                 # If we can't read a video, be conservative and skip this folder
+                print(f"[warn] failed to read video info {video_path}: {e}; skip folder")
                 return False
         
         # Check if we have enough frames for all segments
@@ -485,7 +488,8 @@ class MultiVideoConcatDataset(Dataset):
             return info
         try:
             vr = decord.VideoReader(key, width=self.video_size[1], height=self.video_size[0])
-        except:
+        except Exception as e:
+            print(f"[warn] decord VideoReader failed with target size for {key}: {e}; fallback to native size")
             vr = decord.VideoReader(key)
         info = (len(vr), vr.get_avg_fps())
         self._video_info_cache[key] = info
@@ -642,7 +646,8 @@ class MultiVideoConcatDataset(Dataset):
 
         try:
             vr = decord.VideoReader(str(video_path), width=self.video_size[1], height=self.video_size[0])
-        except:
+        except Exception as e:
+            print(f"[warn] decord VideoReader failed with target size for {video_path}: {e}; fallback to native size")
             vr = decord.VideoReader(str(video_path))
         
         total_frames = len(vr)
@@ -680,12 +685,9 @@ class MultiVideoConcatDataset(Dataset):
         # Convert to float and normalize pixel values from [0, 255] to [0, 1]
         video_tensor = video_tensor.float() / 255.0
         
-        # Resize if needed
+        # Resize if needed (batch-friendly)
         if video_tensor.shape[2] != self.video_size[0] or video_tensor.shape[3] != self.video_size[1]:
-            resized_frames = []
-            for i in range(video_tensor.shape[0]):
-                resized_frames.append(self.resize_transform(video_tensor[i]))
-            video_tensor = torch.stack(resized_frames, dim=0)
+            video_tensor = F.resize(video_tensor, self.video_size, antialias=True)
         
         # Apply normalization: (x - 0.5) / 0.5 -> range [-1, 1]
         video_tensor = self.normalize(video_tensor)

@@ -6,7 +6,20 @@ import torch
 
 
 cpu = torch.device('cpu')
-gpu = torch.device(f'cuda:{torch.cuda.current_device()}')
+_gpu = None
+
+
+def _default_gpu():
+    """Return the current CUDA device lazily; fall back to CPU if CUDA is unavailable."""
+    global _gpu
+    if _gpu is None:
+        try:
+            _gpu = torch.device(f'cuda:{torch.cuda.current_device()}')
+        except Exception:
+            _gpu = cpu
+    return _gpu
+
+
 gpu_complete_modules = []
 
 
@@ -71,7 +84,7 @@ def fake_diffusers_current_device(model: torch.nn.Module, target_device: torch.d
 
 def get_cuda_free_memory_gb(device=None):
     if device is None:
-        device = gpu
+        device = _default_gpu()
 
     memory_stats = torch.cuda.memory_stats(device)
     bytes_active = memory_stats['active_bytes.all.current']

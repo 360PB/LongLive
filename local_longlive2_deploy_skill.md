@@ -7,7 +7,7 @@
 ## 📂 1. 项目目录结构设计
 为了保证代码与模型的整洁度及自适应迁移，项目目录结构规定如下：
 - **`LongLive/`**：官方推理代码仓库，Web 交互脚本 [longlive2_gradio_app.py](file:///d:/LongLive%202.0%20skill/LongLive/longlive2_gradio_app.py) 存放于此。
-  - **`models/`**（已拷入该位置）：所有下载的权重均放置在 `LongLive/models/` 目录下。AutoDL 等平台若存在数据盘 `/root/autodl-tmp`，脚本会优先下载到 `/root/autodl-tmp/models/` 以避免系统盘空间不足（程序运行时会自动回退查找）。
+  - **`models/`**（已拷入该位置）：所有下载的权重均放置在 `LongLive/models/` 目录下。AutoDL 等平台若存在数据盘 `/root/autodl-tmp`，脚本会优先下载到 `/root/autodl-tmp/` 以避免系统盘空间不足（程序运行时会自动回退查找）。
     - `wan_models/Wan2.2-TI2V-5B/`：基础 5B 视频模型（约 32 GB）。
     - `longlive_weights/LongLive-2.0-5B/`：NVFP4 量化权重与 2-step LoRA（约 9 GB）。
 - **`venv/`**：基于系统 Python 3.12 初始化的 Python 虚拟环境，包含运行 Web UI 所需的库。
@@ -86,7 +86,7 @@ git clone --single-branch --branch main --depth 1 https://github.com/NVlabs/Long
 ```bash
 bash download_models_run.sh
 ```
-- **AutoDL 适配**：脚本会自动检测 `/root/autodl-tmp` 数据盘，优先将模型下载到 `/root/autodl-tmp/models/`，避免占用默认 30 GB 的系统盘。
+- **AutoDL 适配**：脚本会自动检测 `/root/autodl-tmp` 数据盘，优先将模型下载到 `/root/autodl-tmp/`，避免占用默认 30 GB 的系统盘。
 - **学术加速（镜像源）**：脚本默认使用 HuggingFace 国内镜像 `https://hf-mirror.com` 下载，适合 AutoDL / 校园网 / 国内环境加速访问。如 `hf-mirror.com` 速度仍不理想，可配合 `source /etc/network_turbo` 启用 AutoDL 学术加速后再运行下载脚本。如需切换源，可在执行前设置环境变量：
   ```bash
   export HF_ENDPOINT=https://huggingface.co   # 官方源（需稳定访问）
@@ -103,28 +103,62 @@ bash download_models_run.sh
 
 ---
 
+## 🧪 P0 基础验证（推荐首次部署后运行）
+
+项目内置了无需 GPU、无需真实模型权重的冒烟测试，用于验证部署路径、启动脚本、自动下载逻辑与 Gradio 配置生成是否正常：
+
+```bash
+cd LongLive
+python -m unittest tests.test_p0 -v
+```
+
+预期输出 `OK (skipped=2)`。跳过的两项是重型 `inference` / `train` 模块导入，需要在显存充足时单独验证：
+
+```bash
+python -m unittest tests.test_p0.TestImports.test_inference_imports tests.test_p0.TestImports.test_train_import -v
+```
+
+---
+
 ## 🚀 3. 运行 Web 推理服务
 
 ### Windows 本地
-双击运行根目录下的 **[run_webui.bat](file:///d:/LongLive%202.0%20skill/run_webui.bat)** 或子目录下的 **[start_webui.bat](file:///d:/LongLive%202.0%20skill/LongLive/start_webui.bat)**。
+双击运行子目录下的 **[start_webui.bat](file:///d:/LongLive%202.0%20skill/LongLive/start_webui.bat)**。
+
+脚本会先检测 `models/wan_models/Wan2.2-TI2V-5B` 与 `models/longlive_weights/LongLive-2.0-5B` 是否存在；缺失时会自动调用 `download_models_run.bat` 下载，下载完成后再启动 Gradio。
 
 脚本执行后，在浏览器访问以下地址即可进入可视化操作控制台：
 👉 **[http://127.0.0.1:7860](http://127.0.0.1:7860)**
 
 ### AutoDL 云端
-AutoDL 为每个实例的 **6006** 和 **6008** 端口映射了一个可公网访问的地址（在控制台「自定义服务」入口获取，需实名认证后使用），协议支持 TCP 或 HTTP，可自行选择。
+直接运行启动脚本即可。若 `/root/autodl-tmp` 下缺少模型，脚本会自动调用 `download_models_run.sh` 下载完成后再启动服务：
 
-因此，在 AutoDL 上启动 Gradio Web UI 时，需要将服务监听端口改为 **6006** 或 **6008**，例如：
 ```bash
-python longlive2_gradio_app.py --server_port 6006
+bash start_webui.sh
+```
+
+服务默认监听端口为 `6006`（由 `longlive2_gradio_app.py` 内的 `GRADIO_SERVER_PORT` 环境变量控制）。如需改为 `6008`：
+
+```bash
+GRADIO_SERVER_PORT=6008 bash start_webui.sh
 ```
 
 启动后，打开 AutoDL 控制台 →「自定义服务」，复制对应的公网 `ip:port` 地址，在浏览器中访问即可进入 Web 控制台。
 
 ---
 
-## 💡 4. Web 控制台自适应路径检测机制
-本系统增加了智能检测机制，会按照优先级寻找权重文件：
-1. 优先寻找项目子目录内的 **`LongLive/models/`**（当前配置的路径）。
-2. 若子目录内没有，会自动退避寻找根目录下的 **`models/`** 目录。
-这保证了用户在任意目录挪动、复制 `models` 文件夹时，Gradio 后台均能完美兼容并拉起。
+## 💡 4. 模型路径与自动下载机制
+
+- **默认下载位置**：AutoDL 平台为 `/root/autodl-tmp/`，本地 Windows/Linux 为脚本所在目录的 `models/`。
+- **目录结构**：
+  ```text
+  wan_models/Wan2.2-TI2V-5B/
+  longlive_weights/LongLive-2.0-5B/nvfp4_quantized/
+  longlive_weights/LongLive-2.0-5B/lora_weights/2step/
+  ```
+- **自动检测**：`start_webui.sh` / `start_webui.bat` 启动前会检查上述目录是否非空，缺失时自动调用下载脚本。
+- **自定义路径**：可通过环境变量 `LONGLIVE_MODEL_DIR` 覆盖模型根目录，例如：
+  ```bash
+  export LONGLIVE_MODEL_DIR=/data/models
+  bash start_webui.sh
+  ```
