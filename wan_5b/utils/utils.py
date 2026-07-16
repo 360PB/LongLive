@@ -1,7 +1,6 @@
 # Copyright 2024-2025 The Alibaba Wan Team Authors. All rights reserved.
 import argparse
 import binascii
-import logging
 import os
 import os.path as osp
 
@@ -32,26 +31,23 @@ def save_video(tensor,
     cache_file = osp.join('/tmp', rand_name(
         suffix=suffix)) if save_file is None else save_file
 
-    # save to cache
-    try:
-        # preprocess
-        tensor = tensor.clamp(min(value_range), max(value_range))
-        tensor = torch.stack([
-            torchvision.utils.make_grid(
-                u, nrow=nrow, normalize=normalize, value_range=value_range)
-            for u in tensor.unbind(2)
-        ],
-                             dim=1).permute(1, 2, 3, 0)
-        tensor = (tensor * 255).type(torch.uint8).cpu()
+    tensor = tensor.clamp(min(value_range), max(value_range))
+    tensor = torch.stack([
+        torchvision.utils.make_grid(
+            u, nrow=nrow, normalize=normalize, value_range=value_range)
+        for u in tensor.unbind(2)
+    ],
+                         dim=1).permute(1, 2, 3, 0)
+    tensor = (tensor * 255).type(torch.uint8).cpu()
 
-        # write video
-        writer = imageio.get_writer(
-            cache_file, fps=fps, codec='libx264', quality=8)
+    writer = imageio.get_writer(
+        cache_file, fps=fps, codec='libx264', quality=8)
+    try:
         for frame in tensor.numpy():
             writer.append_data(frame)
+    finally:
         writer.close()
-    except Exception as e:
-        logging.info(f'save_video failed, error: {e}')
+    return cache_file
 
 
 def save_image(tensor, save_file, nrow=8, normalize=True, value_range=(-1, 1)):
@@ -62,18 +58,14 @@ def save_image(tensor, save_file, nrow=8, normalize=True, value_range=(-1, 1)):
     ]:
         suffix = '.png'
 
-    # save to cache
-    try:
-        tensor = tensor.clamp(min(value_range), max(value_range))
-        torchvision.utils.save_image(
-            tensor,
-            save_file,
-            nrow=nrow,
-            normalize=normalize,
-            value_range=value_range)
-        return save_file
-    except Exception as e:
-        logging.info(f'save_image failed, error: {e}')
+    tensor = tensor.clamp(min(value_range), max(value_range))
+    torchvision.utils.save_image(
+        tensor,
+        save_file,
+        nrow=nrow,
+        normalize=normalize,
+        value_range=value_range)
+    return save_file
 
 
 def str2bool(v):

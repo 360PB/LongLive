@@ -208,7 +208,12 @@ class MultiTextConcatDataset(Dataset):
                 with open(jf, "r", encoding="utf-8") as f:
                     data = json.load(f)
                     captions.append(data.get(self.caption_field, ""))
-            except Exception:
+            except (OSError, json.JSONDecodeError, TypeError) as exc:
+                warnings.warn(
+                    f"Failed to load caption metadata from {jf}: {exc}",
+                    RuntimeWarning,
+                    stacklevel=2,
+                )
                 captions.append("")
         return captions
 
@@ -227,7 +232,12 @@ class MultiTextConcatDataset(Dataset):
             parts = content.replace(",", " ").split()
             durations = [int(x) for x in parts if x.strip()]
             return durations if durations else None
-        except Exception:
+        except (OSError, ValueError) as exc:
+            warnings.warn(
+                f"Failed to load shot durations from {txt_path}: {exc}",
+                RuntimeWarning,
+                stacklevel=2,
+            )
             return None
 
     def _resolve_shot_durations(self, folder: Path, num_captions: int):
@@ -415,7 +425,12 @@ class MultiVideoConcatDataset(Dataset):
                 with open(caption_path, 'r', encoding='utf-8') as f:
                     caption_data = json.load(f)
                     return caption_data.get(self.caption_field, "")
-            except Exception:
+            except (OSError, json.JSONDecodeError, TypeError) as exc:
+                warnings.warn(
+                    f"Failed to load caption metadata from {caption_path}: {exc}",
+                    RuntimeWarning,
+                    stacklevel=2,
+                )
                 return ""
         return ""
 
@@ -485,8 +500,17 @@ class MultiVideoConcatDataset(Dataset):
             return info
         try:
             vr = decord.VideoReader(key, width=self.video_size[1], height=self.video_size[0])
-        except:
-            vr = decord.VideoReader(key)
+        except Exception as resized_exc:
+            try:
+                vr = decord.VideoReader(key)
+            except Exception as original_exc:
+                message = (
+                    f"Failed to open video {video_path} with resized or original "
+                    f"decoding; resized decode error: {resized_exc}"
+                )
+                raise RuntimeError(
+                    message
+                ) from original_exc
         info = (len(vr), vr.get_avg_fps())
         self._video_info_cache[key] = info
         return info
@@ -642,8 +666,17 @@ class MultiVideoConcatDataset(Dataset):
 
         try:
             vr = decord.VideoReader(str(video_path), width=self.video_size[1], height=self.video_size[0])
-        except:
-            vr = decord.VideoReader(str(video_path))
+        except Exception as resized_exc:
+            try:
+                vr = decord.VideoReader(str(video_path))
+            except Exception as original_exc:
+                message = (
+                    f"Failed to open video {video_path} with resized or original "
+                    f"decoding; resized decode error: {resized_exc}"
+                )
+                raise RuntimeError(
+                    message
+                ) from original_exc
         
         total_frames = len(vr)
         original_fps = vr.get_avg_fps()

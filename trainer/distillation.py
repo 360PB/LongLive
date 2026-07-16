@@ -1267,6 +1267,7 @@ class Trainer:
             print(f"[ERROR] [Rank {dist.get_rank()}] Exception traceback:", flush=True)
             import traceback
             traceback.print_exc()
+            raise
 
     def _configure_lora_for_model(self, transformer, model_name):
         """Configure LoRA for a WanDiffusionWrapper model"""
