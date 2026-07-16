@@ -6,10 +6,11 @@ import logging
 from utils.dataset import cycle
 from utils.dataset import MultiVideoConcatDataset, MultiTextConcatDataset, multi_video_collate_fn, eval_collate_fn, DEFAULT_SCENE_CUT_PREFIX
 from utils.config import section_get, wan_default_config
-from utils.distributed import EMA_FSDP, fsdp_wrap, launch_distributed_job
+from utils.distributed import EMA_FSDP, fsdp_wrap, launch_distributed_job, enable_tf32
 from utils.misc import (
     set_seed,
-    merge_dict_list
+    merge_dict_list,
+    resolve_random_seed
 )
 import torch.distributed as dist
 from omegaconf import OmegaConf
@@ -39,8 +40,7 @@ class Trainer:
         self.step = 0
 
         # Step 1: Initialize the distributed training environment (rank, seed, dtype, logging etc.)
-        torch.backends.cuda.matmul.allow_tf32 = True
-        torch.backends.cudnn.allow_tf32 = True
+        enable_tf32()
 
         launch_distributed_job()
         global_rank = dist.get_rank()
@@ -53,11 +53,7 @@ class Trainer:
         self.disable_wandb = config.disable_wandb
 
         # use a random seed for the training
-        if config.seed == 0:
-            random_seed = torch.randint(0, 10000000, (1,), device=self.device)
-            dist.broadcast(random_seed, src=0)
-            config.seed = random_seed.item()
-
+        resolve_random_seed(config, self.device)
         set_seed(config.seed + global_rank)
 
         if self.is_main_process and not self.disable_wandb:
