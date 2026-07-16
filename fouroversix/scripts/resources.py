@@ -60,7 +60,7 @@ class Submodule(str, Enum):
                 "status",
                 "--porcelain",
             ],
-            check=False,
+            check=True,
             stderr=subprocess.DEVNULL,
             stdout=subprocess.PIPE,
             text=True,
@@ -129,7 +129,7 @@ def add_submodule(img: modal.Image, submodule: Submodule) -> modal.Image:
 def install_flash_attn() -> None:
     subprocess.run(
         ["pip", "install", "flash-attn", "--no-build-isolation"],
-        check=False,
+        check=True,
     )
 
 
@@ -143,7 +143,7 @@ def install_fouroversix() -> None:
             "-e",
             FOUROVERSIX_INSTALL_PATH.as_posix(),
         ],
-        check=False,
+        check=True,
     )
 
 
@@ -154,7 +154,7 @@ def install_fouroversix_non_editable() -> None:
     )
     subprocess.run(
         ["python", "setup.py", "build_ext", "--inplace"],
-        check=False,
+        check=True,
     )
     shutil.copytree(
         FOUROVERSIX_INSTALL_PATH / "build",
@@ -169,7 +169,7 @@ def install_fouroversix_non_editable() -> None:
             "--no-build-isolation",
             FOUROVERSIX_INSTALL_PATH.as_posix(),
         ],
-        check=False,
+        check=True,
     )
 
 
@@ -181,7 +181,7 @@ def install_qutlass() -> None:
             "--no-build-isolation",
             Submodule.qutlass.get_install_path(),
         ],
-        check=False,
+        check=True,
     )
 
 

@@ -1,5 +1,7 @@
 import itertools
 import multiprocessing
+import queue
+import traceback
 from pathlib import Path
 from typing import Any
 
@@ -42,6 +44,7 @@ class LocalEvaluationCoordinator(BaseEvaluationCoordinator):
         tasks: list[str],
         task_queue: multiprocessing.Queue,
         result_queue: multiprocessing.Queue,
+        workers: list[multiprocessing.Process],
         **kwargs: dict[str, Any],
     ) -> None:
         """
@@ -73,8 +76,60 @@ class LocalEvaluationCoordinator(BaseEvaluationCoordinator):
                 )
                 experiments += 1
 
-        for _ in range(experiments):
-            self.save_results(*result_queue.get())
+        self._collect_results(result_queue, experiments, workers)
+
+    def _collect_results(
+        self,
+        result_queue: multiprocessing.Queue,
+        experiments: int,
+        workers: list[multiprocessing.Process],
+    ) -> None:
+        failures = []
+        remaining = experiments
+        while remaining > 0:
+            try:
+                result = result_queue.get(timeout=1)
+            except queue.Empty:
+                exited_workers = [
+                    process for process in workers if process.exitcode is not None
+                ]
+                if exited_workers:
+                    exit_codes = ", ".join(
+                        str(process.exitcode) for process in exited_workers
+                    )
+                    message = (
+                        "PTQ worker processes exited before returning all results; "
+                        f"exit codes: {exit_codes}"
+                    )
+                    raise RuntimeError(message) from None
+                continue
+
+            remaining -= 1
+            status, *payload = result
+            if status == "ok":
+                self.save_results(*payload)
+            elif status == "error":
+                failures.append(payload)
+            else:
+                message = f"Unknown PTQ worker result status: {status!r}"
+                raise RuntimeError(message)
+
+        if failures:
+            details = "\n\n".join(
+                (
+                    f"{error_type} while evaluating {model_name} with "
+                    f"{ptq_method}: {error_message}\n{error_traceback}"
+                )
+                for (
+                    model_name,
+                    ptq_method,
+                    error_type,
+                    error_message,
+                    error_traceback,
+                ) in failures
+            )
+            message = f"{len(failures)} PTQ worker task(s) failed:\n{details}"
+            raise RuntimeError(message)
 
     def start(
         self,
@@ -109,56 +164,54 @@ class LocalEvaluationCoordinator(BaseEvaluationCoordinator):
             p.start()
             workers.append(p)
 
-        # Run calibration tasks if necessary for each model and PTQ method
-        self.run_calibration_tasks(
-            model_names,
-            ptq_methods,
-            tasks,
-            task_queue,
-            result_queue,
-            **kwargs,
-        )
-
-        # Run evaluation tasks after models have been calibrated
-        experiments = 0
-
-        for model_name, ptq_method in itertools.product(model_names, ptq_methods):
-            tasks_to_evaluate = self.get_tasks_to_evaluate(
-                model_name,
-                ptq_method,
+        try:
+            # Run calibration tasks if necessary for each model and PTQ method
+            self.run_calibration_tasks(
+                model_names,
+                ptq_methods,
                 tasks,
-            )
-
-            if len(tasks_to_evaluate) == 0:
-                continue
-
-            evaluator_cls = get_evaluator(ptq_method)
-
-            calibrated_kwargs = evaluator_cls.get_calibrated_kwargs(
-                model_name,
-                self.get_session(),
+                task_queue,
+                result_queue,
+                workers,
                 **kwargs,
             )
 
-            task_queue.put(
-                (
+            # Run evaluation tasks after models have been calibrated
+            experiments = 0
+
+            for model_name, ptq_method in itertools.product(model_names, ptq_methods):
+                tasks_to_evaluate = self.get_tasks_to_evaluate(
                     model_name,
                     ptq_method,
-                    {**kwargs, "tasks": tasks_to_evaluate, **calibrated_kwargs},
-                ),
-            )
-            experiments += 1
+                    tasks,
+                )
 
-        # Send shutdown signals (one per worker)
-        for _ in range(num_workers):
-            task_queue.put(None)
+                if len(tasks_to_evaluate) == 0:
+                    continue
 
-        # Collect results
-        for _ in range(experiments):
-            self.save_results(*result_queue.get())
+                evaluator_cls = get_evaluator(ptq_method)
 
-        for p in workers:
-            p.join()
+                calibrated_kwargs = evaluator_cls.get_calibrated_kwargs(
+                    model_name,
+                    self.get_session(),
+                    **kwargs,
+                )
+
+                task_queue.put(
+                    (
+                        model_name,
+                        ptq_method,
+                        {**kwargs, "tasks": tasks_to_evaluate, **calibrated_kwargs},
+                    ),
+                )
+                experiments += 1
+
+            self._collect_results(result_queue, experiments, workers)
+        finally:
+            for _ in range(num_workers):
+                task_queue.put(None)
+            for process in workers:
+                process.join()
 
     def worker(
         self,
@@ -176,10 +229,23 @@ class LocalEvaluationCoordinator(BaseEvaluationCoordinator):
 
             model_name, ptq_method, kwargs = worker_task
 
-            results = self.evaluate(
-                model_name,
-                ptq_method,
-                **{**kwargs, "device": device},
-            )
+            try:
+                results = self.evaluate(
+                    model_name,
+                    ptq_method,
+                    **{**kwargs, "device": device},
+                )
+            except Exception as exc:  # noqa: BLE001
+                result_queue.put(
+                    (
+                        "error",
+                        model_name,
+                        ptq_method,
+                        type(exc).__name__,
+                        str(exc),
+                        traceback.format_exc(),
+                    ),
+                )
+                continue
 
-            result_queue.put((model_name, ptq_method, kwargs, results))
+            result_queue.put(("ok", model_name, ptq_method, kwargs, results))

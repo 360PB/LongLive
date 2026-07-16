@@ -882,8 +882,11 @@ class Trainer:
         # Lazy import to avoid failures under non-5B configurations.
         try:
             from wan_5b.distributed.sequence_parallel import sp_causal_attn_forward
-        except Exception:
-            return
+        except Exception as exc:
+            raise RuntimeError(
+                "Failed to load sequence-parallel attention while toggling "
+                f"SP inference mode (enabled={enabled})."
+            ) from exc
 
         for sa in self._sp_attn_blocks:
             if not hasattr(sa, "_orig_forward"):

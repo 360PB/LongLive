@@ -1021,30 +1021,22 @@ class Wan2_2_VAE:
             ).eval().requires_grad_(False).to(device))
 
     def encode(self, videos):
-        try:
-            if not isinstance(videos, list):
-                raise TypeError("videos should be a list")
-            with amp.autocast(dtype=self.dtype):
-                return [
-                    self.model.encode(u.unsqueeze(0),
-                                      self.scale).float().squeeze(0)
-                    for u in videos
-                ]
-        except TypeError as e:
-            logging.info(e)
-            return None
+        if not isinstance(videos, list):
+            raise TypeError("videos should be a list")
+        with amp.autocast(dtype=self.dtype):
+            return [
+                self.model.encode(u.unsqueeze(0),
+                                  self.scale).float().squeeze(0)
+                for u in videos
+            ]
 
     def decode(self, zs):
-        try:
-            if not isinstance(zs, list):
-                raise TypeError("zs should be a list")
-            with amp.autocast(dtype=self.dtype):
-                return [
-                    self.model.decode(u.unsqueeze(0),
-                                      self.scale).float().clamp_(-1,
-                                                                 1).squeeze(0)
-                    for u in zs
-                ]
-        except TypeError as e:
-            logging.info(e)
-            return None
+        if not isinstance(zs, list):
+            raise TypeError("zs should be a list")
+        with amp.autocast(dtype=self.dtype):
+            return [
+                self.model.decode(u.unsqueeze(0),
+                                  self.scale).float().clamp_(-1,
+                                                             1).squeeze(0)
+                for u in zs
+            ]
