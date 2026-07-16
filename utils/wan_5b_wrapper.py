@@ -5,6 +5,7 @@ import torch
 from torch import nn
 
 from utils.scheduler import SchedulerInterface, FlowMatchScheduler
+from utils.safe_load import safe_torch_load
 
 from wan_5b.modules.tokenizers import HuggingfaceTokenizer
 from wan_5b.modules.model import WanModel
@@ -24,8 +25,8 @@ class WanTextEncoder(torch.nn.Module):
             device=torch.device('cpu')
         ).eval().requires_grad_(False)
         self.text_encoder.load_state_dict(
-            torch.load("wan_models/Wan2.2-TI2V-5B/models_t5_umt5-xxl-enc-bf16.pth",
-                       map_location='cpu', weights_only=False)
+            safe_torch_load("wan_models/Wan2.2-TI2V-5B/models_t5_umt5-xxl-enc-bf16.pth",
+                            map_location='cpu')
         )
         
         # Move text encoder to GPU if available

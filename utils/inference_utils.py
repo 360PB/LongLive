@@ -20,6 +20,8 @@ import torch
 from einops import rearrange
 from torchvision.io import write_video
 
+from utils.safe_load import safe_torch_load
+
 from utils.nvfp4_checkpoint import (
     clean_fsdp_state_dict_keys,
     drop_fouroversix_master_weights,
@@ -32,10 +34,7 @@ from utils.nvfp4_checkpoint import (
 
 
 def _torch_load(path: str):
-    try:
-        return torch.load(path, map_location="cpu", weights_only=False)
-    except TypeError:
-        return torch.load(path, map_location="cpu")
+    return safe_torch_load(path, map_location="cpu")
 
 
 def load_generator_checkpoint(generator, checkpoint_path: str, *, use_ema: bool = False, strict: bool | None = None):

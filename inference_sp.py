@@ -20,6 +20,7 @@ from utils.dataset import MultiTextConcatDataset, eval_collate_fn
 from utils.lora_utils import configure_lora_for_model
 from utils.memory import DynamicSwapInstaller, get_cuda_free_memory_gb
 from utils.misc import set_seed
+from utils.safe_load import safe_torch_load
 from utils.nvfp4_checkpoint import (
     clean_fsdp_state_dict_keys,
     drop_fouroversix_master_weights,
@@ -331,7 +332,7 @@ prequantized_generator_backend = None
 if generator_ckpt_path:
     if is_main_process:
         print(f"[SP] Loading generator checkpoint: {generator_ckpt_path}")
-    generator_checkpoint = torch.load(generator_ckpt_path, map_location="cpu", mmap=True)
+    generator_checkpoint = safe_torch_load(generator_ckpt_path, map_location="cpu", mmap=True)
     is_lora_only_checkpoint = (
         isinstance(generator_checkpoint, dict)
         and "generator_lora" in generator_checkpoint
@@ -398,7 +399,7 @@ if has_lora_adapter:
     )
     lora_ckpt_path = getattr(config, "lora_ckpt", None)
     if lora_ckpt_path:
-        lora_checkpoint = torch.load(lora_ckpt_path, map_location="cpu", mmap=True)
+        lora_checkpoint = safe_torch_load(lora_ckpt_path, map_location="cpu", mmap=True)
         if isinstance(lora_checkpoint, dict) and "generator_lora" in lora_checkpoint:
             peft.set_peft_model_state_dict(pipeline.generator.model, lora_checkpoint["generator_lora"])
         else:
