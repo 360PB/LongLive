@@ -45,6 +45,7 @@ from torch.utils.data.distributed import DistributedSampler
 from pipeline import CausalDiffusionInferencePipeline
 from utils.dataset import MultiTextConcatDataset, MultiVideoConcatDataset, eval_collate_fn, multi_video_collate_fn
 from utils.misc import set_seed
+from utils.safe_load import safe_torch_load
 from utils.config import normalize_config, section_get, wan_default_config
 from utils.nvfp4_checkpoint import (
     clean_fsdp_state_dict_keys,
@@ -308,7 +309,7 @@ generator_ckpt_path = getattr(config, "generator_ckpt", None)
 loaded_prequantized_generator = False
 prequantized_generator_backend = None
 if generator_ckpt_path:
-    generator_checkpoint = torch.load(generator_ckpt_path, map_location="cpu")
+    generator_checkpoint = safe_torch_load(generator_ckpt_path, map_location="cpu")
     is_lora_only_checkpoint = (
         isinstance(generator_checkpoint, dict)
         and "generator_lora" in generator_checkpoint
@@ -408,7 +409,7 @@ if has_lora_adapter:
     if lora_ckpt_path:
         if local_rank == 0:
             print(f"Loading LoRA weights from lora_ckpt: {lora_ckpt_path}")
-        lora_checkpoint = torch.load(lora_ckpt_path, map_location="cpu")
+        lora_checkpoint = safe_torch_load(lora_ckpt_path, map_location="cpu")
         if isinstance(lora_checkpoint, dict) and "generator_lora" in lora_checkpoint:
             peft.set_peft_model_state_dict(pipeline.generator.model, lora_checkpoint["generator_lora"])  # type: ignore
         else:

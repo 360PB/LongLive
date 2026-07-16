@@ -23,12 +23,9 @@ if str(PROJECT_ROOT) not in sys.path:
 
 
 def _torch_load(path: str):
-    import torch
+    from utils.safe_load import safe_torch_load
 
-    try:
-        return torch.load(path, map_location="cpu", weights_only=False)
-    except TypeError:
-        return torch.load(path, map_location="cpu")
+    return safe_torch_load(path, map_location="cpu")
 
 
 def _load_lora_state(path: str):

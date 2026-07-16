@@ -36,14 +36,12 @@ from utils.nvfp4_checkpoint import (
     unwrap_generator_state_dict,
 )
 from utils.quant import _materialize_quantized_weights_for_inference
+from utils.safe_load import safe_torch_load
 from utils.wan_5b_wrapper import WanDiffusionWrapper
 
 
 def _torch_load(path: str):
-    try:
-        return torch.load(path, map_location="cpu", weights_only=False)
-    except TypeError:
-        return torch.load(path, map_location="cpu")
+    return safe_torch_load(path, map_location="cpu")
 
 
 def _load_generator_checkpoint(generator: WanDiffusionWrapper, checkpoint_path: str, use_ema: bool) -> None:
